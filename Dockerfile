@@ -15,10 +15,7 @@ RUN apt-get update && \
         python3-xmlsec python3-zeep python3-dev libxmlsec1-dev pkg-config && \
     rm -rf /var/lib/apt/lists/*
 
-# 2. 預裝 AI 開發依賴包
-RUN pip3 install --no-cache-dir pdf417gen langchain langchain-community langchain-openai chromadb pypdf openpyxl --break-system-packages
-
-# 3. 安裝 PostgreSQL 客户端
+# 2. 安裝 PostgreSQL 客户端與 Web 打印組件
 RUN echo "deb http://apt.postgresql.org/pub/repos/apt/ noble-pgdg main" > /etc/apt/sources.list.d/pgdg.list && \
     curl -sSL https://www.postgresql.org/media/keys/ACCC4CF8.asc | apt-key add - && \
     apt-get update && apt-get install --no-install-recommends -y postgresql-client && \
@@ -26,13 +23,17 @@ RUN echo "deb http://apt.postgresql.org/pub/repos/apt/ noble-pgdg main" > /etc/a
 
 RUN npm install -g rtlcss
 
-# 4. 偵測並下載 Odoo 19 最新核心
+# 3. 偵測並下載 Odoo 19 最新核心
 ENV ODOO_VERSION=19.0
 RUN LATEST=$(curl -s "http://nightly.odoo.com/19.0/nightly/deb/" | grep -oE "odoo_19\.0\.[0-9]{8}" | cut -d. -f3 | sort -u | tail -1) && \
     DEB_URL="http://nightly.odoo.com/19.0/nightly/deb/odoo_19.0.${LATEST}_all.deb" && \
     curl --retry 5 --retry-connrefused --retry-delay 3 -o odoo.deb -sSL $DEB_URL && \
     apt-get update && apt-get -y install --no-install-recommends ./odoo.deb && \
     rm -rf /var/lib/apt/lists/* odoo.deb
+
+# 4. 🔥 終極修復：解除 Ubuntu PEP 668 限制，強行灌入 LangChain 等所有 AI 依賴套件
+RUN rm -f /usr/lib/python3.*/EXTERNALLY-MANAGED && \
+    pip3 install --no-cache-dir pdf417gen langchain langchain-community langchain-openai chromadb pypdf openpyxl
 
 # 5. 生成配置文件
 RUN mkdir -p /etc/odoo && \
